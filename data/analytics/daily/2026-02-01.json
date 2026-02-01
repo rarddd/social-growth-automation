@@ -1,0 +1,19 @@
+{
+  "date": "2026-02-01",
+  "platform": "x",
+  "followers": {
+    "count": 1000,
+    "delta": 10
+  },
+  "impressions": {
+    "total": 5000,
+    "organic": 4500,
+    "promoted": 500
+  },
+  "engagementRate": 0.03,
+  "postsPublished": 3,
+  "topPosts": [],
+  "mentionsReceived": 5,
+  "mentionsLiked": 5,
+  "mentionsReplied": 2
+}
