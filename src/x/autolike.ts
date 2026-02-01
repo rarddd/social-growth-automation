@@ -14,8 +14,7 @@ const LOG_FILE = 'data/autolike-log.json';
 
 interface AutoLikeState {
   lastMentionId: string | null;
-  likedTweetIds: Set<string>;
-  hourlyLikes: { timestamp: number; count: number }[];
+  likedTweetIds: string[];
 }
 
 interface AutoLikeLogEntry {
@@ -77,8 +76,8 @@ export function getRateLimitStatus(): { used: number; remaining: number; resetsI
 /**
  * Load persisted state
  */
-async function loadState(): Promise<{ lastMentionId: string | null; likedTweetIds: string[] }> {
-  const state = await readJSON<{ lastMentionId: string | null; likedTweetIds: string[] }>(STATE_FILE);
+async function loadState(): Promise<AutoLikeState> {
+  const state = await readJSON<AutoLikeState>(STATE_FILE);
   return state ?? { lastMentionId: null, likedTweetIds: [] };
 }
 
@@ -172,19 +171,19 @@ export async function autoLikeMentions(): Promise<{
   const likedSet = new Set(state.likedTweetIds);
   
   // Fetch new mentions since last check
-  const mentionsResponse = await getMentions(state.lastMentionId ?? undefined);
-  const mentions = mentionsResponse.mentions;
+  const response = await getMentions(state.lastMentionId ?? undefined);
   
-  if (!mentionsResponse.success || mentions.length === 0) {
+  if (!response.success || response.mentions.length === 0) {
     return { processed: 0, liked: 0, skipped: 0, errors: 0, rateLimited: false };
   }
   
+  const mentions = response.mentions;
   let liked = 0;
   let skipped = 0;
   let errors = 0;
   let rateLimited = false;
   
-  // Process mentions (newest first, so we process in chronological order)
+  // Process mentions (sort by date, oldest first for chronological processing)
   const sortedMentions = [...mentions].sort(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
   );
