@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social Growth Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📈 Social Growth Dashboard</h1>
+            <p class="subtitle">Real-time analytics &amp; performance metrics</p>
+        </header>
+
+        <main>
+            <!-- Stats Cards -->
+            <section class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-content">
+                        <span class="stat-label">Followers</span>
+                        <span class="stat-value" id="follower-count">--</span>
+                        <span class="stat-change positive" id="follower-change">--</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon">💬</div>
+                    <div class="stat-content">
+                        <span class="stat-label">Engagement Rate</span>
+                        <span class="stat-value" id="engagement-rate">--%</span>
+                        <span class="stat-change" id="engagement-change">--</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon">📝</div>
+                    <div class="stat-content">
+                        <span class="stat-label">Total Posts</span>
+                        <span class="stat-value" id="total-posts">--</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon">❤️</div>
+                    <div class="stat-content">
+                        <span class="stat-label">Total Likes</span>
+                        <span class="stat-value" id="total-likes">--</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Post Performance Table -->
+            <section class="table-section">
+                <h2>📊 Post Performance</h2>
+                <div class="table-container">
+                    <table id="posts-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Content</th>
+                                <th>Likes</th>
+                                <th>Comments</th>
+                                <th>Shares</th>
+                                <th>Reach</th>
+                            </tr>
+                        </thead>
+                        <tbody id="posts-tbody">
+                            <tr>
+                                <td colspan="6" class="loading">Loading data...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Last Updated -->
+            <footer class="dashboard-footer">
+                <p>Last updated: <span id="last-updated">--</span></p>
+                <button id="refresh-btn" class="btn-refresh">🔄 Refresh</button>
+            </footer>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

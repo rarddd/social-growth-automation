@@ -1,6 +1,7 @@
 /**
- * X/Twitter Client
- * Wrapper around the bird skill for typed Twitter operations
+ * X (Twitter) Client Wrapper
+ * Wraps bird skill commands for X operations
+ * US-006 - Social Growth System
  */
 
 import { exec } from 'child_process';
@@ -10,19 +11,9 @@ const execAsync = promisify(exec);
 
 const BIRD_SKILL = '/root/.openclaw/workspace/skills/bird/scripts';
 
-// Types expected by index.ts
-export interface TweetMetrics {
-  likes: number;
-  retweets: number;
-  replies: number;
-  impressions: number;
-}
-
-export interface MediaAttachment {
-  id: string;
-  type: 'photo' | 'video' | 'gif';
-  url: string;
-}
+// ============================================================================
+// Types
+// ============================================================================
 
 export interface Tweet {
   id: string;
@@ -32,28 +23,42 @@ export interface Tweet {
   createdAt: string;
   liked?: boolean;
   metrics?: TweetMetrics;
-  media?: MediaAttachment[];
+}
+
+export interface TweetMetrics {
+  likes: number;
+  retweets: number;
+  replies: number;
+  impressions?: number;
 }
 
 export interface Mention extends Tweet {
   inReplyToId?: string;
 }
 
+export interface MediaAttachment {
+  path?: string;
+  url?: string;
+  altText?: string;
+}
+
 export interface PostTweetResponse {
   success: boolean;
   tweet?: Tweet;
+  tweetId?: string;
   error?: string;
 }
 
 export interface PostThreadResponse {
   success: boolean;
   tweets?: Tweet[];
+  tweetIds?: string[];
   error?: string;
 }
 
 export interface LikeResponse {
   success: boolean;
-  tweetId: string;
+  tweetId?: string;
   error?: string;
 }
 
@@ -75,8 +80,110 @@ export interface SearchResponse {
   error?: string;
 }
 
+// ============================================================================
+// Rate Limiting with Exponential Backoff
+// ============================================================================
+
+interface RateLimitState {
+  requests: number;
+  windowStart: number;
+  backoffMs: number;
+  lastRequest: number;
+}
+
+const RATE_LIMITS: Record<string, { limit: number; windowMs: number }> = {
+  postTweet: { limit: 50, windowMs: 24 * 60 * 60 * 1000 },  // 50/day
+  postThread: { limit: 50, windowMs: 24 * 60 * 60 * 1000 }, // 50/day
+  likeTweet: { limit: 100, windowMs: 60 * 60 * 1000 },      // 100/hour
+  getMentions: { limit: 180, windowMs: 15 * 60 * 1000 },    // 180/15min
+  getUserTweets: { limit: 180, windowMs: 15 * 60 * 1000 },  // 180/15min
+  searchTweets: { limit: 180, windowMs: 15 * 60 * 1000 },   // 180/15min
+};
+
+const BASE_BACKOFF_MS = 1000;
+const MAX_BACKOFF_MS = 60000;
+
+class RateLimiter {
+  private state: Map<string, RateLimitState> = new Map();
+
+  private getState(operation: string): RateLimitState {
+    if (!this.state.has(operation)) {
+      this.state.set(operation, {
+        requests: 0,
+        windowStart: Date.now(),
+        backoffMs: BASE_BACKOFF_MS,
+        lastRequest: 0,
+      });
+    }
+    return this.state.get(operation)!;
+  }
+
+  async checkAndWait(operation: string): Promise<void> {
+    const config = RATE_LIMITS[operation];
+    if (!config) return; // No rate limit for this operation
+
+    const state = this.getState(operation);
+    const now = Date.now();
+
+    // Reset window if expired
+    if (now - state.windowStart > config.windowMs) {
+      state.requests = 0;
+      state.windowStart = now;
+      state.backoffMs = BASE_BACKOFF_MS;
+    }
+
+    // Check if at limit
+    if (state.requests >= config.limit) {
+      const waitTime = Math.min(state.backoffMs, MAX_BACKOFF_MS);
+      console.log(`[RateLimit] ${operation}: at limit, backing off ${waitTime}ms`);
+      await this.sleep(waitTime);
+      state.backoffMs = Math.min(state.backoffMs * 2, MAX_BACKOFF_MS);
+      return this.checkAndWait(operation);
+    }
+
+    state.requests++;
+    state.lastRequest = now;
+  }
+
+  recordSuccess(operation: string): void {
+    const state = this.getState(operation);
+    state.backoffMs = BASE_BACKOFF_MS;
+  }
+
+  recordFailure(operation: string): void {
+    const state = this.getState(operation);
+    state.backoffMs = Math.min(state.backoffMs * 2, MAX_BACKOFF_MS);
+  }
+
+  getStatus(): Record<string, { used: number; limit: number; resetIn: number }> {
+    const status: Record<string, { used: number; limit: number; resetIn: number }> = {};
+    const now = Date.now();
+
+    for (const [op, config] of Object.entries(RATE_LIMITS)) {
+      const state = this.state.get(op);
+      if (state) {
+        const resetIn = Math.max(0, config.windowMs - (now - state.windowStart));
+        status[op] = { used: state.requests, limit: config.limit, resetIn };
+      } else {
+        status[op] = { used: 0, limit: config.limit, resetIn: config.windowMs };
+      }
+    }
+
+    return status;
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+}
+
+// ============================================================================
+// Bird Script Executor
+// ============================================================================
+
 async function runBirdScript(script: string, args: string[] = []): Promise<string> {
-  const cmd = `${BIRD_SKILL}/${script} ${args.map(a => `"${a}"`).join(' ')}`;
+  const escapedArgs = args.map(a => `"${a.replace(/"/g, '\\"')}"`).join(' ');
+  const cmd = `${BIRD_SKILL}/${script} ${escapedArgs}`;
   try {
     const { stdout } = await execAsync(cmd, { timeout: 30000 });
     return stdout.trim();
@@ -86,131 +193,146 @@ async function runBirdScript(script: string, args: string[] = []): Promise<strin
   }
 }
 
-/**
- * XClient class for Twitter operations
- */
+function parseJsonOutput<T>(output: string): T | null {
+  if (!output) return null;
+  try {
+    return JSON.parse(output) as T;
+  } catch {
+    return null;
+  }
+}
+
+// ============================================================================
+// X Client Class
+// ============================================================================
+
 export class XClient {
+  private rateLimiter = new RateLimiter();
+
+  /**
+   * Post a single tweet
+   */
+  async postTweet(content: string, media?: MediaAttachment[]): Promise<PostTweetResponse> {
+    await this.rateLimiter.checkAndWait('postTweet');
+
+    try {
+      const args = [content];
+      if (media?.length) {
+        const mediaPaths = media.map(m => m.path || m.url).filter(Boolean);
+        if (mediaPaths.length) {
+          args.push('--media', mediaPaths.join(','));
+        }
+      }
+
+      const output = await runBirdScript('post.sh', args);
+      const tweet = parseJsonOutput<Tweet>(output);
+
+      this.rateLimiter.recordSuccess('postTweet');
+      return {
+        success: true,
+        tweet: tweet ?? undefined,
+        tweetId: tweet?.id,
+      };
+    } catch (error) {
+      this.rateLimiter.recordFailure('postTweet');
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
+
+  /**
+   * Post a thread (multiple tweets in sequence)
+   */
+  async postThread(tweets: Array<{ content: string; media?: MediaAttachment[] }>): Promise<PostThreadResponse> {
+    await this.rateLimiter.checkAndWait('postThread');
+
+    if (!tweets.length) {
+      return { success: false, error: 'Thread cannot be empty' };
+    }
+
+    try {
+      const postedTweets: Tweet[] = [];
+      const tweetIds: string[] = [];
+      let replyToId: string | undefined;
+
+      for (const tweet of tweets) {
+        const args = [tweet.content];
+        if (replyToId) {
+          args.push('--reply-to', replyToId);
+        }
+        if (tweet.media?.length) {
+          const mediaPaths = tweet.media.map(m => m.path || m.url).filter(Boolean);
+          if (mediaPaths.length) {
+            args.push('--media', mediaPaths.join(','));
+          }
+        }
+
+        const output = await runBirdScript('post.sh', args);
+        const posted = parseJsonOutput<Tweet>(output);
+        
+        if (posted) {
+          postedTweets.push(posted);
+          tweetIds.push(posted.id);
+          replyToId = posted.id;
+        }
+      }
+
+      this.rateLimiter.recordSuccess('postThread');
+      return {
+        success: true,
+        tweets: postedTweets,
+        tweetIds,
+      };
+    } catch (error) {
+      this.rateLimiter.recordFailure('postThread');
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
+
   /**
    * Like a tweet by ID
    */
-  async likeTweet(tweetId: string): Promise<LikeResponse> {
+  async likeTweet(id: string): Promise<LikeResponse> {
+    await this.rateLimiter.checkAndWait('likeTweet');
+
     try {
-      await runBirdScript('like.sh', [tweetId]);
-      return { success: true, tweetId };
+      await runBirdScript('like.sh', [id]);
+      this.rateLimiter.recordSuccess('likeTweet');
+      return { success: true, tweetId: id };
     } catch (error) {
-      return { 
-        success: false, 
-        tweetId, 
-        error: error instanceof Error ? error.message : String(error) 
+      this.rateLimiter.recordFailure('likeTweet');
+      return {
+        success: false,
+        tweetId: id,
+        error: error instanceof Error ? error.message : String(error),
       };
     }
   }
 
   /**
-   * Get recent mentions for the authenticated account
+   * Get mentions for the authenticated account
    */
   async getMentions(sinceId?: string): Promise<MentionsResponse> {
+    await this.rateLimiter.checkAndWait('getMentions');
+
     try {
       const args = sinceId ? ['--since', sinceId] : [];
       const output = await runBirdScript('mentions.sh', args);
-      if (!output) return { success: true, mentions: [] };
-      const mentions = JSON.parse(output) as Mention[];
+      const mentions = parseJsonOutput<Mention[]>(output) ?? [];
+
+      this.rateLimiter.recordSuccess('getMentions');
       return { success: true, mentions };
     } catch (error) {
-      return { 
-        success: false, 
+      this.rateLimiter.recordFailure('getMentions');
+      return {
+        success: false,
         mentions: [],
-        error: error instanceof Error ? error.message : String(error)
-      };
-    }
-  }
-
-  /**
-   * Check if a tweet is already liked
-   */
-  async isTweetLiked(tweetId: string): Promise<boolean> {
-    try {
-      const output = await runBirdScript('is-liked.sh', [tweetId]);
-      return output.toLowerCase() === 'true';
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * Get tweet details by ID
-   */
-  async getTweet(tweetId: string): Promise<Tweet | null> {
-    try {
-      const output = await runBirdScript('get-tweet.sh', [tweetId]);
-      if (!output) return null;
-      return JSON.parse(output) as Tweet;
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * Post a new tweet
-   */
-  async postTweet(text: string, mediaIds?: string[]): Promise<PostTweetResponse> {
-    try {
-      const args = [text];
-      if (mediaIds?.length) {
-        args.push('--media', mediaIds.join(','));
-      }
-      const output = await runBirdScript('post.sh', args);
-      if (!output) return { success: false, error: 'Empty response' };
-      const tweet = JSON.parse(output) as Tweet;
-      return { success: true, tweet };
-    } catch (error) {
-      return { 
-        success: false, 
-        error: error instanceof Error ? error.message : String(error)
-      };
-    }
-  }
-
-  /**
-   * Post a thread of tweets
-   */
-  async postThread(texts: string[]): Promise<PostThreadResponse> {
-    try {
-      const tweets: Tweet[] = [];
-      let replyToId: string | undefined;
-      
-      for (const text of texts) {
-        const args = replyToId ? ['--reply-to', replyToId, text] : [text];
-        const output = await runBirdScript('post.sh', args);
-        if (output) {
-          const tweet = JSON.parse(output) as Tweet;
-          tweets.push(tweet);
-          replyToId = tweet.id;
-        }
-      }
-      
-      return { success: true, tweets };
-    } catch (error) {
-      return { 
-        success: false, 
-        error: error instanceof Error ? error.message : String(error)
-      };
-    }
-  }
-
-  /**
-   * Reply to a tweet
-   */
-  async replyToTweet(tweetId: string, text: string): Promise<PostTweetResponse> {
-    try {
-      const output = await runBirdScript('reply.sh', [tweetId, text]);
-      if (!output) return { success: false, error: 'Empty response' };
-      const tweet = JSON.parse(output) as Tweet;
-      return { success: true, tweet };
-    } catch (error) {
-      return { 
-        success: false, 
-        error: error instanceof Error ? error.message : String(error)
+        error: error instanceof Error ? error.message : String(error),
       };
     }
   }
@@ -218,53 +340,81 @@ export class XClient {
   /**
    * Get tweets from a specific user
    */
-  async getUserTweets(handle: string, limit?: number): Promise<UserTweetsResponse> {
+  async getUserTweets(handle: string, limit = 20): Promise<UserTweetsResponse> {
+    await this.rateLimiter.checkAndWait('getUserTweets');
+
+    // Normalize handle (remove @ if present)
+    const normalizedHandle = handle.startsWith('@') ? handle.slice(1) : handle;
+
     try {
-      const args = [handle];
-      if (limit) args.push('--limit', String(limit));
-      const output = await runBirdScript('user-tweets.sh', args);
-      if (!output) return { success: true, tweets: [] };
-      const tweets = JSON.parse(output) as Tweet[];
+      const output = await runBirdScript('user-tweets.sh', [normalizedHandle, String(limit)]);
+      const tweets = parseJsonOutput<Tweet[]>(output) ?? [];
+
+      this.rateLimiter.recordSuccess('getUserTweets');
       return { success: true, tweets };
     } catch (error) {
-      return { 
-        success: false, 
+      this.rateLimiter.recordFailure('getUserTweets');
+      return {
+        success: false,
         tweets: [],
-        error: error instanceof Error ? error.message : String(error)
+        error: error instanceof Error ? error.message : String(error),
       };
     }
   }
 
   /**
-   * Search for tweets
+   * Search tweets by query
    */
-  async searchTweets(query: string, limit?: number): Promise<SearchResponse> {
+  async searchTweets(query: string, limit = 20): Promise<SearchResponse> {
+    await this.rateLimiter.checkAndWait('searchTweets');
+
     try {
-      const args = [query];
-      if (limit) args.push('--limit', String(limit));
-      const output = await runBirdScript('search.sh', args);
-      if (!output) return { success: true, tweets: [] };
-      const tweets = JSON.parse(output) as Tweet[];
+      const output = await runBirdScript('search.sh', [query, String(limit)]);
+      const tweets = parseJsonOutput<Tweet[]>(output) ?? [];
+
+      this.rateLimiter.recordSuccess('searchTweets');
       return { success: true, tweets };
     } catch (error) {
-      return { 
-        success: false, 
+      this.rateLimiter.recordFailure('searchTweets');
+      return {
+        success: false,
         tweets: [],
-        error: error instanceof Error ? error.message : String(error)
+        error: error instanceof Error ? error.message : String(error),
       };
     }
   }
+
+  /**
+   * Get current rate limit status
+   */
+  getRateLimitStatus(): Record<string, { used: number; limit: number; resetIn: number }> {
+    return this.rateLimiter.getStatus();
+  }
 }
 
-// Singleton instance
+// ============================================================================
+// Singleton & Legacy Exports
+// ============================================================================
+
 export const xClient = new XClient();
 
-// Re-export standalone functions for convenience
-export async function likeTweet(tweetId: string): Promise<LikeResponse> {
-  return xClient.likeTweet(tweetId);
+// Legacy function exports for backward compatibility
+export async function postTweet(content: string, media?: MediaAttachment[]): Promise<PostTweetResponse> {
+  return xClient.postTweet(content, media);
 }
 
-export async function getMentions(sinceId?: string): Promise<Mention[]> {
-  const response = await xClient.getMentions(sinceId);
-  return response.mentions;
+export async function likeTweet(id: string): Promise<LikeResponse> {
+  return xClient.likeTweet(id);
+}
+
+export async function getMentions(sinceId?: string): Promise<MentionsResponse> {
+  return xClient.getMentions(sinceId);
+}
+
+export async function getUserTweets(handle: string, limit?: number): Promise<UserTweetsResponse> {
+  return xClient.getUserTweets(handle, limit);
+}
+
+export async function searchTweets(query: string, limit?: number): Promise<SearchResponse> {
+  return xClient.searchTweets(query, limit);
 }

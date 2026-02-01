@@ -110,7 +110,7 @@ async function logAutoLike(entry: AutoLikeLogEntry): Promise<void> {
 async function processMention(
   mention: Mention,
   likedSet: Set<string>
-): Promise<LikeResult | null> {
+): Promise<LikeResponse | null> {
   // Skip if already liked
   if (likedSet.has(mention.id)) {
     return null;

@@ -47,7 +47,7 @@ async function getDraft(draftId: string): Promise<Draft | null> {
  */
 async function updateDraftStatus(
   draftId: string,
-  status: Draft['status']
+  status: DraftStatus
 ): Promise<Draft | null> {
   const filePath = path.join(DRAFTS_DIR, `${draftId}.json`);
   return updateJSON<Draft>(filePath, (draft) => {
@@ -66,8 +66,8 @@ async function updateDraftStatus(
 async function logApprovalAction(
   draftId: string,
   action: ApprovalAction,
-  previousStatus: Draft['status'],
-  newStatus: Draft['status']
+  previousStatus: DraftStatus,
+  newStatus: DraftStatus
 ): Promise<void> {
   await updateJSON<ApprovalLog>(APPROVAL_LOG, (log) => ({
     entries: [
@@ -107,8 +107,8 @@ export async function requestApproval(draftId: string): Promise<NotificationOpti
     throw new Error(`Draft ${draftId} has already been processed (status: ${draft.status})`);
   }
   
-  // Update status to pending approval
-  await updateDraftStatus(draftId, 'pending');
+  // Update status to pending_review
+  await updateDraftStatus(draftId, 'pending_review');
   
   // Format the approval request with inline buttons
   const notification = formatApprovalRequest({
@@ -149,7 +149,7 @@ export async function handleApprovalResponse(
   }
   
   const previousStatus = draft.status;
-  let newStatus: Draft['status'];
+  let newStatus: DraftStatus;
   let message: string;
   
   switch (action) {
@@ -162,9 +162,9 @@ export async function handleApprovalResponse(
       break;
       
     case 'edit':
-      // Keep as pending, await edits
-      newStatus = 'pending';
-      message = `✏️ Edit requested. Please provide your changes.\n\nThe draft remains in pending status.`;
+      // Keep in pending_review, await edits
+      newStatus = 'pending_review';
+      message = `✏️ Edit requested. Please provide your changes.\n\nThe draft remains in pending review status.`;
       console.log(`[Approval] Draft ${draftId} - edit requested`);
       break;
       

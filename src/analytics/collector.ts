@@ -4,7 +4,7 @@
  */
 
 import { promises as fs } from 'fs';
-import path from 'path';
+import * as path from 'path';
 import { format, subDays } from 'date-fns';
 import { PostMetrics, DailyAnalytics } from '../core/types.js';
 
