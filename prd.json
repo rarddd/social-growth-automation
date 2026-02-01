@@ -1,0 +1,249 @@
+{
+  "project": "Social Growth Automation",
+  "branchName": "ralph/social-growth",
+  "description": "Automated social media growth system for X and Discord with content scheduling, engagement automation, and analytics dashboard",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Create data directory structure",
+      "description": "As a developer, I want proper directory structure so that data is organized consistently",
+      "acceptanceCriteria": [
+        "Create data/analytics/daily/, data/analytics/posts/, data/analytics/accounts/",
+        "Create data/content/drafts/, data/content/published/",
+        "Create data/tracked-accounts.json with empty array",
+        "Create src/core/, src/x/, src/discord/, src/analytics/, src/dashboard/",
+        "Create config/settings.json with sensible defaults",
+        "Add README.md in each directory explaining purpose",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Define TypeScript data schemas",
+      "description": "As a developer, I want typed schemas so that data is consistent and validated",
+      "acceptanceCriteria": [
+        "Create src/core/types.ts with Post, TrackedAccount, DailyAnalytics, Draft interfaces",
+        "Post: id, content, media[], platform, status, scheduled_time, posted_time, metrics",
+        "TrackedAccount: handle, platform, category (competitor|vc|kol|whale), added_at, notes",
+        "DailyAnalytics: date, followers, impressions, engagement_rate, top_posts[]",
+        "Draft: id, content, media[], platform, status (draft|pending|approved|scheduled|posted|rejected), scheduled_time",
+        "Export all types",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Implement JSON storage layer",
+      "description": "As a developer, I want CRUD operations for JSON files so that data persists reliably",
+      "acceptanceCriteria": [
+        "Create src/core/storage.ts with read, write, update, delete functions",
+        "Use fs/promises with proper error handling",
+        "Implement simple file locking to prevent race conditions",
+        "Add backup function that copies to .backup files",
+        "Functions are generic and work with any typed data",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Create configuration system",
+      "description": "As a developer, I want centralized config so that settings are easy to manage",
+      "acceptanceCriteria": [
+        "Create src/core/config.ts that loads config/settings.json",
+        "Define Config interface with posting_times, rate_limits, notification_prefs",
+        "Validate config on load, throw clear errors for missing required fields",
+        "Support environment variable overrides for secrets",
+        "Export getConfig() function",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "Build Telegram notification utility",
+      "description": "As Ali, I want Telegram notifications so that I can approve content and receive alerts",
+      "acceptanceCriteria": [
+        "Create src/core/notify.ts with sendNotification function",
+        "Support message types: approval_request, alert, digest",
+        "Format messages with markdown for readability",
+        "Include inline buttons for approve/reject actions",
+        "Use OpenClaw message tool internally",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "Wrap bird skill for X operations",
+      "description": "As a developer, I want typed X/Twitter operations so that posting is reliable",
+      "acceptanceCriteria": [
+        "Create src/x/client.ts that wraps bird skill",
+        "Implement postTweet(content, media?), postThread(tweets[]), likeTweet(id)",
+        "Implement getMentions(), getUserTweets(handle), searchTweets(query)",
+        "Add rate limit tracking with exponential backoff",
+        "All functions return typed responses",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Implement draft management",
+      "description": "As Ali, I want to create and manage drafts so that content is queued properly",
+      "acceptanceCriteria": [
+        "Create src/content/drafts.ts with createDraft, getDraft, updateDraft, deleteDraft",
+        "Store drafts in data/content/drafts/ as JSON files",
+        "Support status transitions: draft → pending_review → approved → scheduled → posted",
+        "Validate state machine transitions",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Build approval request flow",
+      "description": "As Ali, I want approval requests via Telegram so that nothing posts without my review",
+      "acceptanceCriteria": [
+        "Create src/content/approval.ts with requestApproval(draftId)",
+        "Send Telegram message with content preview and scheduled time",
+        "Include inline buttons: ✅ Approve, ✏️ Edit, ❌ Reject",
+        "Handle button callbacks to update draft status",
+        "Never auto-post - always require explicit approval",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "Implement mention monitoring",
+      "description": "As Ali, I want mention detection so that I can respond to engagement",
+      "acceptanceCriteria": [
+        "Create src/x/mentions.ts with pollMentions() function",
+        "Store seen mention IDs to avoid duplicates",
+        "Classify mentions: praise, support_question, criticism, other",
+        "Return new mentions with classification",
+        "Configurable poll interval (default 5 min)",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "Implement auto-like for mentions",
+      "description": "As Ali, I want mentions auto-liked so that engagement happens immediately",
+      "acceptanceCriteria": [
+        "Create src/x/autolike.ts with autoLikeMentions() function",
+        "When mention detected, like it within 60 seconds",
+        "Log all auto-likes with timestamp",
+        "Respect rate limit: max 100 likes/hour",
+        "Skip already-liked mentions",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Build account tracking system",
+      "description": "As Ali, I want to track competitor/VC/KOL accounts so that I stay informed",
+      "acceptanceCriteria": [
+        "Create src/x/tracking.ts with addAccount, removeAccount, getTrackedAccounts",
+        "Store in data/tracked-accounts.json",
+        "Support categories: competitor, vc, kol, whale",
+        "Implement fetchLatestTweets(handle) to get recent activity",
+        "Notify on high-engagement posts (>100 likes)",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "Create analytics data collector",
+      "description": "As Ali, I want daily metrics collected so that I can track growth",
+      "acceptanceCriteria": [
+        "Create src/analytics/collector.ts with collectDailyMetrics()",
+        "Fetch follower count, impressions, engagement rate from X",
+        "Calculate engagement rate: (likes + replies + RTs) / impressions",
+        "Store in data/analytics/daily/YYYY-MM-DD.json",
+        "Identify top 5 posts by engagement",
+        "Typecheck passes"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-013",
+      "title": "Build web dashboard backend",
+      "description": "As a developer, I want an API server so that the dashboard can fetch data",
+      "acceptanceCriteria": [
+        "Create src/dashboard/server.ts with Express server",
+        "Endpoints: GET /api/metrics, GET /api/posts, GET /api/accounts",
+        "Add WebSocket support for real-time updates",
+        "CORS enabled for local development",
+        "Server starts on port 3940",
+        "Typecheck passes"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-014",
+      "title": "Build web dashboard frontend",
+      "description": "As Ali, I want a visual dashboard so that I can see metrics at a glance",
+      "acceptanceCriteria": [
+        "Create src/dashboard/public/ with index.html, styles.css, app.js",
+        "Show current follower count and engagement rate",
+        "Show post performance table with sorting",
+        "Dark mode by default",
+        "Mobile responsive design",
+        "Verify in browser",
+        "Typecheck passes"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-015",
+      "title": "Implement Telegram daily digest",
+      "description": "As Ali, I want a morning summary so that I know daily performance",
+      "acceptanceCriteria": [
+        "Create src/analytics/digest.ts with sendDailyDigest()",
+        "Include: follower delta, top post, engagement rate, action items",
+        "Send at 9am SGT daily (via cron)",
+        "Format nicely with emoji and sections",
+        "Configurable digest time",
+        "Typecheck passes"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}

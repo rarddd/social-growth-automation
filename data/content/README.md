@@ -1,19 +1,8 @@
 # Content Directory
 
-Content pipeline storage.
+Stores all content in various stages of the workflow.
 
-## drafts/
-Content awaiting review or approval:
-- Status: draft | pending_review | approved | scheduled | rejected
-- Each draft is a JSON file with content, media refs, scheduling info
+## Subdirectories
 
-File naming: `<draft_id>.json`
-
-## published/
-Archive of successfully posted content:
-- Original content
-- Actual post time
-- Platform-specific IDs
-- Link to analytics data
-
-File naming: `<post_id>.json`
+- `drafts/` - Content awaiting review/approval
+- `published/` - Content that has been posted

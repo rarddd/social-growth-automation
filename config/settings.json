@@ -1,0 +1,28 @@
+{
+  "posting_times": {
+    "timezone": "Asia/Singapore",
+    "slots": ["09:00", "12:30", "18:00", "21:00"]
+  },
+  "rate_limits": {
+    "tweets_per_day": 10,
+    "likes_per_hour": 100,
+    "mentions_poll_interval_minutes": 5
+  },
+  "notification_prefs": {
+    "daily_digest_time": "09:00",
+    "high_engagement_threshold": 100,
+    "notify_on_mentions": true
+  },
+  "platforms": {
+    "x": {
+      "enabled": true,
+      "auto_like_mentions": true
+    },
+    "discord": {
+      "enabled": false
+    }
+  },
+  "dashboard": {
+    "port": 3940
+  }
+}

@@ -1,0 +1,13 @@
+# Social Growth Automation - Ralph Progress
+
+## Codebase Patterns
+- Use TypeScript strict mode
+- Store data as JSON files in data/ directory
+- Use OpenClaw message tool for Telegram notifications
+- Never auto-reply on X - only auto-like
+- All posts require Ali's approval via Telegram
+
+---
+
+## Progress Log
+
