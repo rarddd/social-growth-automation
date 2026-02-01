@@ -69,7 +69,7 @@ export interface DailyAnalytics {
   top_posts: string[];
 }
 
-export type DraftStatus = 'draft' | 'pending_review' | 'approved' | 'scheduled' | 'posted';
+export type DraftStatus = 'draft' | 'pending_review' | 'approved' | 'scheduled' | 'posted' | 'rejected';
 
 export interface Draft {
   id: string;
