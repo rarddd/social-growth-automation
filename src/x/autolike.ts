@@ -172,9 +172,10 @@ export async function autoLikeMentions(): Promise<{
   const likedSet = new Set(state.likedTweetIds);
   
   // Fetch new mentions since last check
-  const mentions = await getMentions(state.lastMentionId ?? undefined);
+  const mentionsResponse = await getMentions(state.lastMentionId ?? undefined);
+  const mentions = mentionsResponse.mentions;
   
-  if (mentions.length === 0) {
+  if (!mentionsResponse.success || mentions.length === 0) {
     return { processed: 0, liked: 0, skipped: 0, errors: 0, rateLimited: false };
   }
   
