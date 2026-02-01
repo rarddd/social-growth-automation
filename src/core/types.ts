@@ -69,13 +69,20 @@ export interface DailyAnalytics {
   top_posts: string[];
 }
 
+export type DraftStatus = 'draft' | 'pending_review' | 'approved' | 'scheduled' | 'posted';
+
 export interface Draft {
   id: string;
   content: string;
   media: string[];
   platform: 'x' | 'discord';
-  status: 'draft' | 'pending' | 'approved' | 'scheduled' | 'posted' | 'rejected';
+  status: DraftStatus;
   scheduled_time?: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface DraftFilter {
+  status?: DraftStatus;
+  platform?: 'x' | 'discord';
 }
