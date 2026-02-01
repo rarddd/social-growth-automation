@@ -6,12 +6,14 @@ import type { Draft, DraftStatus, DraftFilter } from '../core/types.js';
 const DRAFTS_DIR = 'data/content/drafts';
 
 // Valid state transitions: draft → pending_review → approved → scheduled → posted
+// Also supports: pending_review → rejected, rejected → draft (for rework)
 const VALID_TRANSITIONS: Record<DraftStatus, DraftStatus[]> = {
   draft: ['pending_review'],
-  pending_review: ['approved', 'draft'], // Can go back to draft for revisions
+  pending_review: ['approved', 'rejected', 'draft'], // Can approve, reject, or send back
   approved: ['scheduled'],
   scheduled: ['posted', 'approved'], // Can unschedule back to approved
-  posted: [] // Terminal state
+  posted: [], // Terminal state
+  rejected: ['draft'] // Can rework rejected drafts
 };
 
 function generateId(): string {
@@ -149,4 +151,8 @@ export async function markAsPosted(id: string): Promise<Draft | null> {
 
 export async function sendBackToDraft(id: string): Promise<Draft | null> {
   return updateDraft(id, { status: 'draft' });
+}
+
+export async function rejectDraft(id: string): Promise<Draft | null> {
+  return updateDraft(id, { status: 'rejected' });
 }
